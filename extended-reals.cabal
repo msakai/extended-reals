@@ -11,8 +11,8 @@ author:              Masahiro Sakai
 maintainer:          masahiro.sakai@gmail.com
 category:            Math
 build-type:          Simple
-extra-source-files:  CHANGELOG.markdown
-cabal-version:       >=1.10
+extra-doc-files:     CHANGELOG.markdown README.md
+cabal-version:       1.18
 bug-reports:         https://github.com/msakai/extended-reals/issues
 tested-with:
    GHC ==8.6.5
