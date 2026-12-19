@@ -1,4 +1,4 @@
-{-# LANGUAGE TemplateHaskell, ScopedTypeVariables #-}
+{-# LANGUAGE TemplateHaskell, LambdaCase, ScopedTypeVariables #-}
 {-# OPTIONS_GHC -Wall -fno-warn-orphans #-}
 
 {-# OPTIONS_GHC -Wno-unrecognised-pragmas #-}
@@ -97,7 +97,7 @@ prop_mult_dist =
   forAll arbitrary $ \(a :: Extended Rational) ->
   forAll arbitrary $ \b ->
   forAll arbitrary $ \c ->
-    isDefined (a * (b + c)) && isDefined (a * b + a * c)
+    isDefined (b + c) && isDefined (a * b + a * c)
     ==> eval (a * (b + c)) == eval (a * b + a * c)
 
 prop_mult_zero :: Property
@@ -110,7 +110,15 @@ prop_mult_monotone =
   forAll arbitrary $ \(a :: Extended Rational) ->
   forAll arbitrary $ \b ->
   forAll arbitrary $ \c ->
-    a <= b && c > 0 && isDefined (a*c) && isDefined (b*c)
+    a <= b && c > 0
+    ==> a*c <= b*c
+
+prop_mult_down_monotone :: Property
+prop_mult_down_monotone =
+  forAll arbitrary $ \(a :: Extended (Down Rational)) ->
+  forAll arbitrary $ \b ->
+  forAll arbitrary $ \c ->
+    a <= b && c < 0
     ==> a*c <= b*c
 
 prop_mult_down_1 :: Property
@@ -130,6 +138,32 @@ prop_mult_down_2 = once $
     infinity :: Down Double
     infinity = Down (1 / 0)
 
+narrowFiniteRange :: forall r. (Num r, Ord r) => Extended r -> Extended r
+narrowFiniteRange = \case
+  NegInf -> NegInf
+  Finite r
+    | left >= right -> error "wrong choice of left and right bounds"
+    | r < left -> NegInf
+    | r > right -> PosInf
+    | otherwise -> Finite r
+  PosInf -> PosInf
+  where
+    (left, right) = if (100 :: r) > 0 then (-100, 100) else (100, -100)
+
+mult_after_narrowing :: (Num r, Ord r, Show r) => Extended r -> Extended r -> Property
+mult_after_narrowing a b =
+  narrowFiniteRange (a * b) === narrowFiniteRange (narrowFiniteRange a * narrowFiniteRange b)
+
+prop_mult_after_narrowing :: Property
+prop_mult_after_narrowing =
+  forAll arbitrary $ \(a :: Extended Rational) ->
+  forAll arbitrary $ \b -> mult_after_narrowing a b
+
+prop_mult_after_narrowing_down :: Property
+prop_mult_after_narrowing_down =
+  forAll arbitrary $ \(a :: Extended (Down Rational)) ->
+  forAll arbitrary $ \b -> mult_after_narrowing a b
+
 -- We define 0 * PosInf = 0
 case_mult_zero_PosInf :: IO ()
 case_mult_zero_PosInf =
@@ -145,9 +179,40 @@ prop_negate_inverse =
   forAll arbitrary $ \(a :: Extended Rational) ->
     negate (negate a) == a
 
-prop_signum_abs :: Property
-prop_signum_abs =
+prop_negate_antitone :: Property
+prop_negate_antitone =
   forAll arbitrary $ \(a :: Extended Rational) ->
+  forAll arbitrary $ \b ->
+    a <= b
+    ==> negate a >= negate b
+
+prop_negate_down_antitone :: Property
+prop_negate_down_antitone =
+  forAll arbitrary $ \(a :: Extended (Down Rational)) ->
+  forAll arbitrary $ \b ->
+    a <= b
+    ==> negate a >= negate b
+
+negate_after_narrowing :: (Num r, Ord r, Show r) => Extended r -> Property
+negate_after_narrowing a =
+  narrowFiniteRange (negate a) === negate (narrowFiniteRange a)
+
+prop_negate_after_narrowing :: Property
+prop_negate_after_narrowing =
+  forAll arbitrary $ \(a :: Extended Rational) -> negate_after_narrowing a
+
+prop_negate_after_narrowing_down :: Property
+prop_negate_after_narrowing_down =
+  forAll arbitrary $ \(a :: Extended (Down Rational)) -> negate_after_narrowing a
+
+prop_abs :: Property
+prop_abs =
+  forAll arbitrary $ \(a :: Extended Rational) ->
+    abs a >= 0
+
+prop_signum_abs_down :: Property
+prop_signum_abs_down =
+  forAll arbitrary $ \(a :: Extended (Down Rational)) ->
     signum a * abs a == a
 
 prop_recip_inverse :: Property
@@ -182,6 +247,16 @@ prop_fromRational_PosInf = once $
 prop_fromRational_NegInf :: Property
 prop_fromRational_NegInf = once $
   fromRational (-GHC.Real.infinity) === (NegInf :: Extended Rational)
+
+prop_fromRational_down_PosInf :: Property
+prop_fromRational_down_PosInf = once $
+  fromRational GHC.Real.infinity ===
+    (fromRealFloat (fromRational GHC.Real.infinity) :: Extended (Down Double))
+
+prop_fromRational_down_NegInf :: Property
+prop_fromRational_down_NegInf = once $
+  fromRational (-GHC.Real.infinity) ===
+    (fromRealFloat (fromRational (-GHC.Real.infinity)) :: Extended (Down Double))
 
 prop_fromRational_NaN :: Property
 prop_fromRational_NaN = once $ ioProperty $ do
