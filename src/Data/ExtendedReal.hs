@@ -135,8 +135,8 @@ instance (Fractional r, Ord r) => Fractional (Extended r) where
 
   fromRational r
     | r == GHC.Real.notANumber = error "fromRational: argument should not be NaN"
-    | r == GHC.Real.infinity = PosInf
-    | r == -GHC.Real.infinity = NegInf
+    | r == GHC.Real.infinity = numericPosInf
+    | r == -GHC.Real.infinity = numericNegInf
     | otherwise = Finite $ fromRational r
 
 -- Note that we define @0 * PosInf = 0 * NegInf = 0@ by the convention of probability or measure theory.
