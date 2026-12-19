@@ -1,3 +1,8 @@
+# 0.2.8.0
+
+* fix multiplication of infinities by finite numbers for `Extended (Down t)`
+* fix `fromRational` for `Extended (Down t)`
+
 # 0.2.7.0
 
 * add `toRealFloat` helper
