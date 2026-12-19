@@ -86,7 +86,7 @@ isInfinite :: Extended r -> Bool
 isInfinite = not . isFinite
 
 -- | Note that @Extended r@ is /not/ a field, nor a ring.
--- 
+--
 -- @PosInf + NegInf@ is left undefined as usual,
 -- but we define @0 * PosInf = 0 * NegInf = 0@ by following the convention of probability or measure theory.
 instance (Num r, Ord r) => Num (Extended r) where
@@ -104,6 +104,7 @@ instance (Num r, Ord r) => Num (Extended r) where
   PosInf * NegInf = numericNegInf
   NegInf * PosInf = numericNegInf
   NegInf * NegInf = numericPosInf
+  {-# INLINEABLE (*) #-}
 
   negate NegInf = PosInf
   negate (Finite x) = Finite (negate x)
@@ -117,13 +118,15 @@ instance (Num r, Ord r) => Num (Extended r) where
   signum (Finite x) = Finite (signum x)
   signum PosInf = Finite 1
 
-  fromInteger = Finite . fromInteger  
+  fromInteger = Finite . fromInteger
 
 numericPosInf :: forall r. (Ord r, Num r) => Extended r
 numericPosInf = if (1 :: r) >= 0 then PosInf else NegInf
+{-# INLINE numericPosInf #-}
 
 numericNegInf :: forall r. (Ord r, Num r) => Extended r
 numericNegInf = if (1 :: r) >= 0 then NegInf else PosInf
+{-# INLINE numericNegInf #-}
 
 -- | Note that @Extended r@ is /not/ a field, nor a ring.
 instance (Fractional r, Ord r) => Fractional (Extended r) where
@@ -143,14 +146,15 @@ scale a e = seq e $
     EQ -> Finite 0
     GT ->
       case e of
-        NegInf   -> NegInf
+        NegInf   -> numericNegInf
         Finite b -> Finite (a*b)
-        PosInf   -> PosInf
+        PosInf   -> numericPosInf
     LT ->
       case e of
-        NegInf   -> PosInf
+        NegInf   -> numericPosInf
         Finite b -> Finite (a*b)
-        PosInf   -> NegInf
+        PosInf   -> numericNegInf
+{-# INLINE scale #-}
 
 -- | Helper to convert 'Double' and 'Float' to 'Extended',
 -- taking care of infinite values automatically.
